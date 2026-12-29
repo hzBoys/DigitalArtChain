@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { ArrowUpRight, Check, Copy, Download, Printer, ShieldCheck } from 'lucide-react'
+import { CopyValueButton } from '@/src/components/CopyValueButton'
 import type { ProofRecord } from '@/src/models/ProofRecord'
 import { TARGET_CHAIN_ID } from '@/src/models/networkConfig'
 import { getAddressExplorerUrl, getTransactionExplorerUrl } from '@/src/services/contractService'
@@ -60,14 +61,14 @@ export function ReceiptModal({ record, onClose }: { record: ProofRecord; onClose
           <div><dt>SHA-256 / bytes32</dt><dd><code>{record.fileHash}</code><button className="workflow-icon-button" type="button" onClick={copyHash} aria-label="Salin sidik jari"><Copy aria-hidden="true" /></button></dd></div>
           <div><dt>Pencatat pertama</dt><dd><span>{shortenAddress(record.creator)}</span>{!record.isMock && <a href={getAddressExplorerUrl(record.creator)} target="_blank" rel="noreferrer" aria-label="Buka alamat wallet di block explorer"><ArrowUpRight aria-hidden="true" /></a>}</dd></div>
           <div><dt>Waktu pencatatan</dt><dd>{formatDateTime(record.timestamp)}</dd></div>
-          <div><dt>Tanda tangan</dt><dd><code>{shortenHash(record.signature)}</code></dd></div>
+          <div><dt>Tanda tangan</dt><dd><code>{shortenHash(record.signature)}</code><CopyValueButton value={record.signature} label="tanda tangan wallet" /></dd></div>
           <div><dt>Transaksi</dt><dd>{record.txHash ? <><code>{shortenHash(record.txHash)}</code><a href={getTransactionExplorerUrl(record.txHash)} target="_blank" rel="noreferrer" aria-label="Buka transaksi di block explorer"><ArrowUpRight aria-hidden="true" /></a></> : <span className="muted-value">Belum tersedia</span>}</dd></div>
           {record.ipfsCid && <div><dt>Preview publik · IPFS</dt><dd><code>{record.ipfsCid}</code></dd></div>}
         </dl>
         <p className="certificate-disclaimer">Ringkasan ini menunjukkan fingerprint, tanda tangan, dan waktu digital. Bukan keputusan hukum atau sertifikat resmi DJKI.</p>
         <div className="certificate-actions">
           <button className="workflow-button workflow-button-primary" type="button" onClick={downloadJson}><Download aria-hidden="true" /> Unduh JSON</button>
-          {record.ipfsCid && <Link className="workflow-button workflow-button-outline" href="/gallery">Lihat di Galeri <ArrowUpRight aria-hidden="true" /></Link>}
+          {record.ipfsCid && <Link className="workflow-button workflow-button-outline" href={`/art/${encodeURIComponent(record.fileHash)}`}>Lihat detail karya <ArrowUpRight aria-hidden="true" /></Link>}
           <button className="workflow-button workflow-button-outline" type="button" onClick={() => window.print()}><Printer aria-hidden="true" /> Simpan PDF</button>
           <button className="workflow-button workflow-button-text" type="button" onClick={onClose}>Tutup</button>
         </div>

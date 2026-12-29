@@ -9,6 +9,7 @@ Aplikasi web untuk membuat dan memverifikasi bukti digital karya menggunakan fin
 - Mencatat dan memverifikasi bukti melalui smart contract `ProofOfExistence`.
 - Menawarkan publikasi preview ber-watermark ke IPFS melalui Pinata. Hanya preview yang diunggah, bukan file master.
 - Menampilkan karya yang dipublikasikan di Galeri dan menyediakan halaman verifikasi.
+- Menampilkan detail karya dengan preview besar, fingerprint, tanda tangan wallet, blok, transaksi, dan tautan Arbiscan Sepolia.
 
 ## Teknologi
 
@@ -97,5 +98,7 @@ pnpm contract:check      # Cek RPC dan kontrak setelah alamat/blok dikonfigurasi
 - `/gallery` — Galeri publik
 
 ## Privasi dan batasan demo
+
+Kartu Galeri membuka `/art/[hash]`, halaman detail karya publik. Halaman verifikasi juga memberi tautan ke detail untuk karya yang memiliki preview publik. Nilai hash dan tanda tangan dapat disalin dari kedua halaman.
 
 File master diproses di browser dan tidak dikirim ke server. Jika pengguna memilih Galeri Publik, aplikasi membuat preview ber-watermark dan mengunggah preview itu ke Pinata. Mode demo tidak memakai database dan registry-nya bersifat sementara; catatan permanen memerlukan smart contract yang telah di-deploy.

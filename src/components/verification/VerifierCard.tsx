@@ -1,11 +1,13 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { ArrowUpRight, FileSearch, Fingerprint, LoaderCircle, ShieldCheck, Upload } from 'lucide-react'
+import { CopyValueButton } from '@/src/components/CopyValueButton'
 import { verifyWork } from '@/src/services/contractService'
 import type { ProofRecord } from '@/src/models/ProofRecord'
 import { isBytes32Hash } from '@/src/models/ProofRecord'
-import { EXPLORER_URL } from '@/src/models/networkConfig'
+import { EXPLORER_URL, IPFS_GATEWAY } from '@/src/models/networkConfig'
 import { hashMasterFile } from '@/src/utils/hashFile'
 import { formatDateTime, shortenAddress, shortenHash } from '@/src/utils/formatters'
 
@@ -90,14 +92,15 @@ export function VerifierCard({ initialHash = '' }: { initialHash?: string }) {
           <div className="verification-record">
             <div className="verification-status"><span className="status-pulse" />BUKTI DITEMUKAN</div>
             <h3>{record.title || 'Karya terdaftar'}</h3>
+            {record.ipfsCid && <Link className="verification-art-preview" href={`/art/${encodeURIComponent(record.fileHash)}`}><img src={`${IPFS_GATEWAY.replace(/\/$/, '')}/${encodeURIComponent(record.ipfsCid)}`} alt={`Preview ber-watermark dari ${record.title || 'karya terdaftar'}`} /><span>Lihat karya dan detail blockchain <ArrowUpRight aria-hidden="true" /></span></Link>}
             <dl className="verification-data">
-              <div><dt>Sidik jari SHA-256</dt><dd><code>{shortenHash(record.fileHash)}</code></dd></div>
-              <div><dt>Pencatat pertama</dt><dd>{shortenAddress(record.creator)}</dd></div>
+              <div><dt>Sidik jari SHA-256</dt><dd className="verification-copy-value"><code>{shortenHash(record.fileHash)}</code><CopyValueButton value={record.fileHash} label="sidik jari SHA-256" /></dd></div>
+              <div><dt>Pencatat pertama</dt><dd><a href={`${EXPLORER_URL}/address/${record.creator}`} target="_blank" rel="noopener noreferrer">{shortenAddress(record.creator)} <ArrowUpRight aria-hidden="true" /></a></dd></div>
               <div><dt>Waktu UTC</dt><dd>{formatDateTime(record.timestamp)}</dd></div>
               {record.category && <div><dt>Kategori</dt><dd>{record.category}</dd></div>}
-              {record.ipfsCid && <div><dt>Preview publik</dt><dd><a href={`https://gateway.pinata.cloud/ipfs/${record.ipfsCid}`} target="_blank" rel="noreferrer">Buka preview <ArrowUpRight aria-hidden="true" /></a></dd></div>}
+              {record.ipfsCid && <div><dt>Halaman karya</dt><dd><Link href={`/art/${encodeURIComponent(record.fileHash)}`}>Buka detail <ArrowUpRight aria-hidden="true" /></Link></dd></div>}
               {record.txHash && <div><dt>Transaksi blockchain</dt><dd><a href={`${EXPLORER_URL}/tx/${record.txHash}`} target="_blank" rel="noreferrer">Buka transaksi <ArrowUpRight aria-hidden="true" /></a></dd></div>}
-              <div><dt>Tanda tangan pemilik</dt><dd><code>{shortenHash(record.signature)}</code></dd></div>
+              <div><dt>Tanda tangan wallet</dt><dd className="verification-copy-value"><code>{shortenHash(record.signature)}</code><CopyValueButton value={record.signature} label="tanda tangan wallet" /></dd></div>
             </dl>
             <p className="certificate-disclaimer">Bukti ini merangkum fingerprint dan tanda tangan digital; bukan pengganti pendaftaran hak cipta resmi atau keputusan hukum kepemilikan.</p>
           </div>

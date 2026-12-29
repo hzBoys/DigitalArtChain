@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { Contract, JsonRpcProvider, getBytes, isAddress, verifyMessage } from 'ethers'
 import { isBytes32Hash } from '@/src/models/ProofRecord'
-import { ARBITRUM_SEPOLIA } from '@/src/models/networkConfig'
+import { ARBITRUM_SEPOLIA, getPublicRegistryAddress } from '@/src/models/networkConfig'
 import { PROOF_OF_EXISTENCE_ABI } from '@/src/models/proofOfExistenceAbi'
 
 export const runtime = 'nodejs'
@@ -38,7 +38,7 @@ function getWebpDimensions(bytes: Uint8Array): { width: number; height: number }
 export async function POST(request: Request) {
   const secret = process.env.PINATA_JWT
   if (!secret) return jsonError('Galeri IPFS belum dikonfigurasi. Hubungi administrator aplikasi.', 503)
-  const contractAddress = process.env.NEXT_PUBLIC_CONTRACT_ADDRESS
+  const contractAddress = getPublicRegistryAddress()
   if (!contractAddress || !isAddress(contractAddress)) {
     return jsonError('Kontrak Arbitrum Sepolia belum dikonfigurasi.', 503)
   }

@@ -1,5 +1,5 @@
 import { BrowserProvider, Contract, ContractFactory, Interface, JsonRpcProvider, getBytes, type BaseContract, type ContractTransactionResponse } from 'ethers'
-import { ARBITRUM_SEPOLIA, EXPLORER_URL } from '@/src/models/networkConfig'
+import { ARBITRUM_SEPOLIA, EXPLORER_URL, getPublicRegistryAddress, getPublicRegistryStartBlock } from '@/src/models/networkConfig'
 import { PROOF_OF_EXISTENCE_ABI } from '@/src/models/proofOfExistenceAbi'
 import { addMockProof, getMockGallery, getMockProof } from '@/src/models/mockRegistry'
 import { getSessionDeployment, setSessionDeployment } from '@/src/models/sessionDeployment'
@@ -38,9 +38,7 @@ export function isMockContract(): boolean {
 }
 
 export function getConfiguredContractAddress(): string | null {
-  const configured = process.env.NEXT_PUBLIC_CONTRACT_ADDRESS
-  if (configured && /^0x[a-fA-F0-9]{40}$/.test(configured) && !/^0x0{40}$/i.test(configured)) return configured
-  return getSessionDeployment()?.address ?? null
+  return getPublicRegistryAddress() ?? getSessionDeployment()?.address ?? null
 }
 
 function getPublicProvider(): JsonRpcProvider {
@@ -238,8 +236,7 @@ export async function fetchGalleryPage(beforeBlock?: number): Promise<GalleryPag
   const provider = getPublicProvider()
   const contract = getReadContract(provider)
   const latestBlock = await provider.getBlockNumber()
-  const rawStartBlock = process.env.NEXT_PUBLIC_CONTRACT_START_BLOCK
-  const configuredStartBlock = rawStartBlock ? Number(rawStartBlock) : null
+  const configuredStartBlock = getPublicRegistryStartBlock()
   const sessionStartBlock = getSessionDeployment()?.blockNumber
   const deploymentBlock = configuredStartBlock ?? sessionStartBlock
   if (deploymentBlock === undefined || deploymentBlock === null || !Number.isSafeInteger(deploymentBlock) || deploymentBlock < 0) {

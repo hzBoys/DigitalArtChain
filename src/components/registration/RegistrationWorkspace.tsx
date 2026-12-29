@@ -84,9 +84,8 @@ export function RegistrationWorkspace() {
       return
     }
     if (!wallet.isCorrectNetwork) {
-      setError('Pilih jaringan yang didukung sebelum melanjutkan.')
-      await wallet.switchToArbitrumSepolia()
-      return
+      const switched = await wallet.switchToArbitrumSepolia()
+      if (!switched) return
     }
     if (!mockMode && !getConfiguredContractAddress()) {
       setError('Deploy kontrak terlebih dahulu. Gunakan panel deploy di bawah.')
@@ -146,7 +145,7 @@ export function RegistrationWorkspace() {
 
   const contractAddress = deploymentAddress ?? getConfiguredContractAddress()
   const isBusy = Boolean(stateLabels[status])
-  const canRegister = Boolean(file && hash && precheckPassed && !isBusy && status !== 'DUPLICATE_DETECTED' && status !== 'SUCCESS' && wallet.isConnected && wallet.isCorrectNetwork && (mockMode || contractAddress))
+  const canRegister = Boolean(file && hash && precheckPassed && !isBusy && !wallet.isConnecting && status !== 'DUPLICATE_DETECTED' && status !== 'SUCCESS' && wallet.isConnected && (mockMode || contractAddress))
 
   return (
     <div className="workflow-page">
@@ -185,7 +184,7 @@ export function RegistrationWorkspace() {
 
           <section className="workflow-panel" aria-labelledby="wallet-panel-title">
             <div className="workflow-panel-heading"><span className="workflow-section-number">03</span><div><h2 id="wallet-panel-title">Tanda tangani dan catat</h2><p>Dompet membuktikan siapa yang meminta timestamp ini.</p></div></div>
-            <div className="workflow-notice notice-neutral"><ShieldCheck aria-hidden="true" /><span>Tanda tangan wallet mengaitkan alamat Anda dengan fingerprint. Pencatatan permanen tersedia setelah kontrak registri diaktifkan.</span></div>
+            <div className="workflow-notice notice-neutral"><ShieldCheck aria-hidden="true" /><span>Tanda tangan wallet mengaitkan alamat Anda dengan fingerprint. Setelah transaksi dikonfirmasi, bukti tercatat di kontrak Arbitrum Sepolia.</span></div>
             {!mockMode && !contractAddress && allowDeploy && (
               <div className="deploy-card">
                 <div><strong>Kontrak registri belum aktif</strong><p>Deploy kontrak registri menggunakan wallet Anda. Saldo jaringan diperlukan untuk biaya transaksi.</p></div>
@@ -199,7 +198,7 @@ export function RegistrationWorkspace() {
             {!mockMode && !contractAddress && !allowDeploy && <div className="workflow-notice notice-error" role="status">Kontrak Arbitrum Sepolia belum dikonfigurasi. Pengelola website perlu mengatur alamat dan blok deploy.</div>}
             {mockMode && <div className="workflow-notice notice-neutral" role="status">Mode demo aktif. Galeri IPFS tersedia setelah kontrak Arbitrum Sepolia diaktifkan.</div>}
             {!wallet.hasMetaMask && <div className="workflow-notice notice-neutral"><WalletCards aria-hidden="true" /><span>MetaMask diperlukan untuk membuktikan kepemilikan dompet dan memberikan tanda tangan. <a href={METAMASK_DOWNLOAD_URL} target="_blank" rel="noreferrer">Pasang MetaMask <ExternalLink aria-hidden="true" /></a></span></div>}
-            {wallet.isConnected && !wallet.isCorrectNetwork && <div className="workflow-notice notice-error"><CircleAlert aria-hidden="true" /><span>Wallet terhubung pada jaringan yang berbeda. <button type="button" className="inline-action" onClick={() => void wallet.switchToArbitrumSepolia()}>Ganti jaringan yang didukung</button></span></div>}
+            {wallet.isConnected && !wallet.isCorrectNetwork && <div className="workflow-notice notice-neutral"><CircleAlert aria-hidden="true" /><span>Saat mencatat karya, MetaMask akan meminta perpindahan ke Arbitrum Sepolia. <button type="button" className="inline-action" onClick={() => void wallet.switchToArbitrumSepolia()}>Pindah sekarang</button></span></div>}
             {wallet.error && <div className="workflow-notice notice-error" role="alert">{wallet.error}<button className="inline-action" type="button" onClick={wallet.clearError}>Tutup</button></div>}
             {error && <div className="workflow-notice notice-error" role="alert">{error}</div>}
             {isBusy && <p className="workflow-status-line" role="status"><LoaderCircle className="workflow-spinner" aria-hidden="true" />{stateLabels[status]}</p>}

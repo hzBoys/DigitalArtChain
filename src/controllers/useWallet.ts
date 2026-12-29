@@ -24,7 +24,7 @@ export interface UseWalletReturn {
   hasMetaMask: boolean
   error: string | null
   connectWallet: () => Promise<void>
-  switchToArbitrumSepolia: () => Promise<void>
+  switchToArbitrumSepolia: () => Promise<boolean>
   disconnectWallet: () => void
   clearError: () => void
 }
@@ -50,6 +50,37 @@ function friendlyError(error: unknown) {
     return error.message
   }
   return error instanceof Error ? error.message : 'Terjadi kendala saat menghubungkan dompet.'
+}
+
+async function requestArbitrumSepolia(provider: Eip1193Provider): Promise<void> {
+  const currentChain = await provider.request({ method: 'eth_chainId' })
+  if (Number.parseInt(String(currentChain), 16) === TARGET_CHAIN_ID) return
+
+  try {
+    await provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: ARBITRUM_SEPOLIA.chainIdHex }] })
+  } catch (switchError) {
+    const code = typeof switchError === 'object' && switchError !== null && 'code' in switchError ? switchError.code : undefined
+    if (code !== 4902) throw switchError
+    await provider.request({
+      method: 'wallet_addEthereumChain',
+      params: [{
+        chainId: ARBITRUM_SEPOLIA.chainIdHex,
+        chainName: ARBITRUM_SEPOLIA.chainName,
+        nativeCurrency: ARBITRUM_SEPOLIA.nativeCurrency,
+        rpcUrls: ARBITRUM_SEPOLIA.rpcUrls,
+        blockExplorerUrls: ARBITRUM_SEPOLIA.blockExplorerUrls,
+      }],
+    })
+    const chainAfterAdd = await provider.request({ method: 'eth_chainId' })
+    if (Number.parseInt(String(chainAfterAdd), 16) !== TARGET_CHAIN_ID) {
+      await provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: ARBITRUM_SEPOLIA.chainIdHex }] })
+    }
+  }
+
+  const activeChain = await provider.request({ method: 'eth_chainId' })
+  if (Number.parseInt(String(activeChain), 16) !== TARGET_CHAIN_ID) {
+    throw new Error('MetaMask belum berpindah ke Arbitrum Sepolia. Setujui permintaan jaringan di dompet Anda.')
+  }
 }
 
 export function useWallet(): UseWalletReturn {
@@ -106,30 +137,20 @@ export function useWallet(): UseWalletReturn {
     const provider = getProvider()
     if (!provider) {
       setError(`MetaMask belum terpasang. ${METAMASK_DOWNLOAD_URL}`)
-      return
+      return false
     }
+    setIsConnecting(true)
     setError(null)
     try {
-      try {
-        await provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: ARBITRUM_SEPOLIA.chainIdHex }] })
-      } catch (switchError) {
-        const code = typeof switchError === 'object' && switchError !== null && 'code' in switchError ? switchError.code : undefined
-        if (code !== 4902) throw switchError
-        await provider.request({
-          method: 'wallet_addEthereumChain',
-          params: [{
-            chainId: ARBITRUM_SEPOLIA.chainIdHex,
-            chainName: ARBITRUM_SEPOLIA.chainName,
-            nativeCurrency: ARBITRUM_SEPOLIA.nativeCurrency,
-            rpcUrls: ARBITRUM_SEPOLIA.rpcUrls,
-            blockExplorerUrls: ARBITRUM_SEPOLIA.blockExplorerUrls,
-          }],
-        })
-      }
+      await requestArbitrumSepolia(provider)
       setChainId(TARGET_CHAIN_ID)
       broadcastWalletState({ chainId: TARGET_CHAIN_ID })
+      return true
     } catch (switchError) {
       setError(friendlyError(switchError))
+      return false
+    } finally {
+      setIsConnecting(false)
     }
   }, [])
 
@@ -149,6 +170,15 @@ export function useWallet(): UseWalletReturn {
       const nextChainId = Number.parseInt(String(currentChain), 16)
       setChainId(nextChainId)
       broadcastWalletState({ address: accounts[0] ?? null, chainId: nextChainId })
+      if (accounts[0] && nextChainId !== TARGET_CHAIN_ID) {
+        try {
+          await requestArbitrumSepolia(provider)
+          setChainId(TARGET_CHAIN_ID)
+          broadcastWalletState({ chainId: TARGET_CHAIN_ID })
+        } catch (switchError) {
+          setError(friendlyError(switchError))
+        }
+      }
     } catch (connectError) {
       setError(friendlyError(connectError))
     } finally {

@@ -40,7 +40,7 @@ pnpm dev
 
 Buka [http://localhost:3000](http://localhost:3000). Di Windows, salin template dengan `Copy-Item .env.example .env.local` di PowerShell sebelum menjalankan `pnpm dev`.
 
-`.env.example` menyiapkan mode kontrak nyata dan sudah berisi alamat serta blok deploy kontrak bersama di Arbitrum Sepolia. Untuk demo tanpa transaksi, atur `NEXT_PUBLIC_USE_MOCK_CONTRACT=true` di `.env.local`. Jangan masukkan nilai rahasia ke source code atau commit file `.env.local`.
+`.env.example` menyiapkan mode kontrak nyata dan sudah berisi alamat serta blok deploy kontrak bersama di Arbitrum Sepolia. Alamat dan blok yang sama juga menjadi default publik di source jika variabel Vercel belum diatur. Untuk demo tanpa transaksi, atur `NEXT_PUBLIC_USE_MOCK_CONTRACT=true` di `.env.local`. Jangan masukkan nilai rahasia ke source code atau commit file `.env.local`.
 
 Kontrak bersama: [`0x2F5fC1DBCf5709c48484c46180F7bDe5d9F63505`](https://sepolia.arbiscan.io/address/0x2F5fC1DBCf5709c48484c46180F7bDe5d9F63505), blok deploy `342219152`, [transaksi deploy](https://sepolia.arbiscan.io/tx/0x060df98d2cd8820fd034204fba318a9ac3a73cdd2251795a4843374341f085fd).
 

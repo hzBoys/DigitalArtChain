@@ -28,7 +28,7 @@ Jika launcher `pnpm` pada komputer ini gagal dibuka, jalankan perintah yang sama
 ## 3. Deploy satu kontrak melalui website
 
 1. Jalankan `pnpm dev`, lalu buka `http://localhost:3000/register`.
-2. Klik **Connect Wallet**, lalu **Ganti jaringan yang didukung** jika MetaMask belum berada di Arbitrum Sepolia. MetaMask akan meminta izin untuk mengganti atau menambahkan jaringan.
+2. Klik **Connect Wallet**. Jika MetaMask belum berada di Arbitrum Sepolia, aplikasi langsung meminta perpindahan atau penambahan jaringan. Setujui permintaan MetaMask. Jika dibatalkan, tombol di form tetap dapat meminta perpindahan saat Anda mendaftar.
 3. Pastikan wallet memiliki test ETH **pada Arbitrum Sepolia**.
 4. Pada panel **Kontrak registri belum aktif**, klik **Deploy kontrak** dan setujui transaksi di MetaMask.
 5. Setelah transaksi dikonfirmasi, salin **alamat kontrak** dan **blok deploy** yang muncul di panel. Buka alamat kontrak di Arbiscan Sepolia dan pastikan ada transaksi pembuatan kontrak yang berhasil.
@@ -72,7 +72,7 @@ Hubungkan repository GitHub ini ke Vercel sebagai proyek Next.js. Pada **Project
 | `NEXT_PUBLIC_PINATA_GATEWAY` | `https://gateway.pinata.cloud/ipfs` atau gateway publik khusus |
 | `PINATA_JWT` | JWT Pinata, **Secret** server, tanpa prefiks `NEXT_PUBLIC_` |
 
-Pastikan JWT Pinata memiliki izin unggah file publik. Route `/api/ipfs/upload` berjalan sebagai fungsi Node.js Vercel dan mengunggah preview WebP ke Pinata; file master tetap diproses di browser. Jika JWT belum tersedia, pendaftaran privat tetap berfungsi, tetapi toggle galeri akan menghasilkan pesan konfigurasi. Setelah variabel berubah, lakukan **redeploy** karena variabel `NEXT_PUBLIC_*` dimasukkan ke bundle browser saat build.
+Pastikan JWT Pinata memiliki izin unggah file publik. Route `/api/ipfs/upload` berjalan sebagai fungsi Node.js Vercel dan mengunggah preview WebP ke Pinata; file master tetap diproses di browser. Jika JWT belum tersedia, pendaftaran privat tetap berfungsi, tetapi toggle galeri akan menghasilkan pesan konfigurasi. Alamat dan blok kontrak bersama tersedia sebagai default publik di source, sehingga website tetap terhubung saat dua variabel kontrak belum diimpor. Tetap masukkan seluruh variabel di **Project Settings → Environment Variables** untuk Production dan lakukan **deploy baru** setelah mengubahnya: `NEXT_PUBLIC_*` dimasukkan ke bundle browser saat build. Mengunggah `.env.local` sebagai file proyek tidak sama dengan mengatur variabel untuk build Vercel.
 
 Vercel meng-host website dan API upload. Blok Arbitrum Sepolia dibuat oleh jaringannya; ketika pengguna menyetujui `registerWork` di MetaMask dan transaksi berhasil, catatan karya masuk ke blok tersebut. Setiap pengguna yang mendaftarkan karya memerlukan test ETH Arbitrum Sepolia untuk gas.
 

@@ -1,5 +1,5 @@
 export const ARBITRUM_SEPOLIA = {
-  chainId: Number(process.env.NEXT_PUBLIC_TARGET_CHAIN_ID ?? 421614),
+  chainId: 421614,
   chainIdHex: '0x66eee',
   chainName: 'Arbitrum Sepolia',
   nativeCurrency: {

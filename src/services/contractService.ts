@@ -1,5 +1,4 @@
-import { BrowserProvider, Contract, ContractFactory, Interface, JsonRpcProvider, getBytes } from 'ethers'
-import artifact from '@/src/models/ProofOfExistenceArtifact.json'
+import { BrowserProvider, Contract, ContractFactory, Interface, JsonRpcProvider, getBytes, type BaseContract, type ContractTransactionResponse } from 'ethers'
 import { ARBITRUM_SEPOLIA, EXPLORER_URL } from '@/src/models/networkConfig'
 import { PROOF_OF_EXISTENCE_ABI } from '@/src/models/proofOfExistenceAbi'
 import { addMockProof, getMockGallery, getMockProof } from '@/src/models/mockRegistry'
@@ -14,8 +13,28 @@ export class ProofServiceError extends Error {
   }
 }
 
+function walletErrorCode(error: unknown): unknown {
+  if (typeof error !== 'object' || error === null) return undefined
+  if ('code' in error && (error.code === 4100 || error.code === 4001)) return error.code
+  if ('error' in error) return walletErrorCode(error.error)
+  if ('info' in error) return walletErrorCode(error.info)
+  return undefined
+}
+
+function walletTransactionError(error: unknown): Error {
+  if (walletErrorCode(error) === 4100) {
+    return new ProofServiceError('MetaMask belum memberi izin transaksi untuk akun ini pada Arbitrum Sepolia. Putuskan koneksi situs di menu Connected sites MetaMask, muat ulang halaman, lalu Connect Wallet lagi.', 'WALLET_UNAUTHORIZED')
+  }
+  if (walletErrorCode(error) === 4001) {
+    return new ProofServiceError('Transaksi dibatalkan di MetaMask.', 'USER_REJECTED')
+  }
+  return error instanceof Error ? error : new ProofServiceError('MetaMask menolak transaksi. Periksa akun dan jaringan yang aktif.', 'WALLET_ERROR')
+}
+
 export function isMockContract(): boolean {
-  return process.env.NEXT_PUBLIC_USE_MOCK_CONTRACT !== 'false'
+  if (process.env.NEXT_PUBLIC_USE_MOCK_CONTRACT === 'true') return true
+  if (process.env.NEXT_PUBLIC_USE_MOCK_CONTRACT === 'false') return false
+  return process.env.NODE_ENV !== 'production'
 }
 
 export function getConfiguredContractAddress(): string | null {
@@ -42,7 +61,7 @@ function getWalletProvider(): BrowserProvider {
 function getReadContract(provider: JsonRpcProvider): Contract {
   const address = getConfiguredContractAddress()
   if (!address) {
-    throw new ProofServiceError('Alamat kontrak belum tersedia. Deploy kontrak dari halaman Daftar Karya terlebih dahulu.', 'NO_CONTRACT')
+    throw new ProofServiceError('Alamat kontrak Arbitrum Sepolia belum dikonfigurasi.', 'NO_CONTRACT')
   }
   return new Contract(address, PROOF_OF_EXISTENCE_ABI, provider)
 }
@@ -98,12 +117,16 @@ export async function registerProof(
   input: RegistrationInput,
   onState: (state: RegistrationUiState) => void,
 ): Promise<ProofRecord> {
+  if (isMockContract() && input.publishToGallery) {
+    throw new ProofServiceError('Publikasi galeri memerlukan kontrak Arbitrum Sepolia yang aktif.', 'MOCK_GALLERY')
+  }
   const duplicate = await verifyWork(input.fileHash)
   if (duplicate) {
     throw new ProofServiceError('Hash karya ini sudah terdaftar dan tidak dapat diklaim ulang.', 'DUPLICATE', duplicate)
   }
 
   const provider = getWalletProvider()
+  await provider.send('eth_requestAccounts', [])
   const network = await provider.getNetwork()
   if (network.chainId !== BigInt(ARBITRUM_SEPOLIA.chainId)) {
     throw new ProofServiceError('Ganti wallet ke jaringan yang didukung sebelum mendaftar.', 'WRONG_NETWORK')
@@ -150,13 +173,18 @@ export async function registerProof(
   }
   const contract = new Contract(address, PROOF_OF_EXISTENCE_ABI, signer)
   onState('AWAITING_TX_APPROVAL')
-  const transaction = await contract.getFunction('registerWork')(
-    input.fileHash,
-    signature,
-    recordBase.title,
-    recordBase.category,
-    ipfsCid,
-  )
+  let transaction: ContractTransactionResponse
+  try {
+    transaction = await contract.getFunction('registerWork')(
+      input.fileHash,
+      signature,
+      recordBase.title,
+      recordBase.category,
+      ipfsCid,
+    )
+  } catch (error) {
+    throw walletTransactionError(error)
+  }
   onState('MINING')
   const receipt = await transaction.wait()
   if (!receipt || receipt.status !== 1) {
@@ -172,14 +200,21 @@ export async function registerProof(
 }
 
 export async function deployProofContract(): Promise<{ address: string; blockNumber: number }> {
+  const { default: artifact } = await import('@/src/models/ProofOfExistenceArtifact.json')
   const provider = getWalletProvider()
+  await provider.send('eth_requestAccounts', [])
   const network = await provider.getNetwork()
   if (network.chainId !== BigInt(ARBITRUM_SEPOLIA.chainId)) {
     throw new ProofServiceError('Pindahkan wallet ke jaringan yang didukung sebelum deploy kontrak.', 'WRONG_NETWORK')
   }
   const signer = await provider.getSigner()
   const factory = new ContractFactory(artifact.abi, artifact.bytecode, signer)
-  const contract = await factory.deploy()
+  let contract: BaseContract
+  try {
+    contract = await factory.deploy()
+  } catch (error) {
+    throw walletTransactionError(error)
+  }
   const transaction = contract.deploymentTransaction()
   const receipt = await transaction?.wait()
   if (!receipt || receipt.status !== 1) {
@@ -190,24 +225,36 @@ export async function deployProofContract(): Promise<{ address: string; blockNum
   return deployment
 }
 
-export async function fetchGalleryProofs(): Promise<ProofRecord[]> {
-  if (isMockContract()) return getMockGallery()
+export interface GalleryPage {
+  records: ProofRecord[]
+  nextBlock: number | null
+}
+
+const GALLERY_PAGE_BLOCKS = 50_000
+const GALLERY_LOG_CHUNK = 5_000
+
+export async function fetchGalleryPage(beforeBlock?: number): Promise<GalleryPage> {
+  if (isMockContract()) return { records: getMockGallery(), nextBlock: null }
   const provider = getPublicProvider()
   const contract = getReadContract(provider)
   const latestBlock = await provider.getBlockNumber()
-  const configuredStartBlock = Number(process.env.NEXT_PUBLIC_CONTRACT_START_BLOCK)
+  const rawStartBlock = process.env.NEXT_PUBLIC_CONTRACT_START_BLOCK
+  const configuredStartBlock = rawStartBlock ? Number(rawStartBlock) : null
   const sessionStartBlock = getSessionDeployment()?.blockNumber
-  const fromBlock = configuredStartBlock > 0
-    ? configuredStartBlock
-    : sessionStartBlock ?? Math.max(0, latestBlock - 250_000)
-  const toBlock = latestBlock
+  const deploymentBlock = configuredStartBlock ?? sessionStartBlock
+  if (deploymentBlock === undefined || deploymentBlock === null || !Number.isSafeInteger(deploymentBlock) || deploymentBlock < 0) {
+    throw new ProofServiceError('Blok deploy kontrak belum dikonfigurasi. Isi NEXT_PUBLIC_CONTRACT_START_BLOCK.', 'NO_START_BLOCK')
+  }
+  const toBlock = Math.min(beforeBlock ?? latestBlock, latestBlock)
+  if (toBlock < deploymentBlock) return { records: [], nextBlock: null }
+  const fromBlock = Math.max(deploymentBlock, toBlock - GALLERY_PAGE_BLOCKS + 1)
   const eventInterface = new Interface(PROOF_OF_EXISTENCE_ABI)
   const eventFragment = eventInterface.getEvent('WorkRegistered')
   if (!eventFragment) throw new ProofServiceError('Event kontrak tidak ditemukan.', 'ABI_EVENT_MISSING')
 
   const address = await contract.getAddress()
   const records: ProofRecord[] = []
-  const chunkSize = 10_000
+  const chunkSize = GALLERY_LOG_CHUNK
   for (let start = fromBlock; start <= toBlock; start += chunkSize) {
     const end = Math.min(start + chunkSize - 1, toBlock)
     const logs = await provider.getLogs({
@@ -234,7 +281,10 @@ export async function fetchGalleryProofs(): Promise<ProofRecord[]> {
       })
     }
   }
-  return records.sort((left, right) => right.timestamp - left.timestamp)
+  return {
+    records: records.sort((left, right) => right.timestamp - left.timestamp),
+    nextBlock: fromBlock > deploymentBlock ? fromBlock - 1 : null,
+  }
 }
 
 export function getTransactionExplorerUrl(txHash: string): string {

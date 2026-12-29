@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
-import { getBytes, verifyMessage } from 'ethers'
+import { Contract, JsonRpcProvider, getBytes, isAddress, verifyMessage } from 'ethers'
 import { isBytes32Hash } from '@/src/models/ProofRecord'
+import { ARBITRUM_SEPOLIA } from '@/src/models/networkConfig'
+import { PROOF_OF_EXISTENCE_ABI } from '@/src/models/proofOfExistenceAbi'
 
 export const runtime = 'nodejs'
 
@@ -36,6 +38,10 @@ function getWebpDimensions(bytes: Uint8Array): { width: number; height: number }
 export async function POST(request: Request) {
   const secret = process.env.PINATA_JWT
   if (!secret) return jsonError('Galeri IPFS belum dikonfigurasi. Hubungi administrator aplikasi.', 503)
+  const contractAddress = process.env.NEXT_PUBLIC_CONTRACT_ADDRESS
+  if (!contractAddress || !isAddress(contractAddress)) {
+    return jsonError('Kontrak Arbitrum Sepolia belum dikonfigurasi.', 503)
+  }
 
   const form = await request.formData().catch(() => null)
   if (!form) return jsonError('Form unggahan tidak valid.', 400)
@@ -75,6 +81,15 @@ export async function POST(request: Request) {
     return jsonError('Alamat pembuat tidak cocok dengan tanda tangan wallet.', 401)
   }
 
+  try {
+    const provider = new JsonRpcProvider(ARBITRUM_SEPOLIA.rpcUrls[0], ARBITRUM_SEPOLIA.chainId)
+    const contract = new Contract(contractAddress, PROOF_OF_EXISTENCE_ABI, provider)
+    const existing = await contract.getFunction('verifyWork')(fileHash) as readonly [string, bigint, string, string, string, string]
+    if (existing[1] > BigInt(0)) return jsonError('Hash karya sudah tercatat. Preview tidak diunggah ulang.', 409)
+  } catch {
+    return jsonError('Status kontrak tidak dapat diperiksa. Coba lagi nanti.', 503)
+  }
+
   const forwardedFor = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'unknown'
   const rateKey = `${forwardedFor}:${recoveredAddress.toLowerCase()}`
   const now = Date.now()
@@ -91,11 +106,11 @@ export async function POST(request: Request) {
 
   const pinataForm = new FormData()
   pinataForm.set('file', preview, 'digitalartchain-watermarked-preview.webp')
-  pinataForm.set('pinataMetadata', JSON.stringify({ name: `DigitalArtChain preview ${fileHash.slice(2, 10)}` }))
-  pinataForm.set('pinataOptions', JSON.stringify({ cidVersion: 1 }))
+  pinataForm.set('network', 'public')
+  pinataForm.set('name', `DigitalArtChain preview ${fileHash.slice(2, 10)}`)
 
   try {
-    const response = await fetch('https://api.pinata.cloud/pinning/pinFileToIPFS', {
+    const response = await fetch('https://uploads.pinata.cloud/v3/files', {
       method: 'POST',
       headers: { Authorization: `Bearer ${secret}` },
       body: pinataForm,
@@ -103,9 +118,10 @@ export async function POST(request: Request) {
       cache: 'no-store',
     })
     if (!response.ok) return jsonError('Layanan IPFS menolak preview. Pastikan konfigurasi Pinata aktif, lalu coba kembali.', 502)
-    const result = await response.json() as { IpfsHash?: string }
-    if (!result.IpfsHash || !/^[a-zA-Z0-9]{20,100}$/.test(result.IpfsHash)) return jsonError('Layanan IPFS mengembalikan CID yang tidak valid.', 502)
-    return NextResponse.json({ ipfsCid: result.IpfsHash }, { headers: { 'Cache-Control': 'no-store' } })
+    const result = await response.json() as { data?: { cid?: string } }
+    const cid = result.data?.cid
+    if (!cid || !/^[a-zA-Z0-9]{20,100}$/.test(cid)) return jsonError('Layanan IPFS mengembalikan CID yang tidak valid.', 502)
+    return NextResponse.json({ ipfsCid: cid }, { headers: { 'Cache-Control': 'no-store' } })
   } catch {
     return jsonError('Tidak dapat menghubungi IPFS saat ini. Coba kembali.', 502)
   }

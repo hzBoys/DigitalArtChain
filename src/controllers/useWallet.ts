@@ -46,6 +46,9 @@ function friendlyError(error: unknown) {
   if (typeof error === 'object' && error !== null && 'code' in error && error.code === 4001) {
     return 'Permintaan dibatalkan. Anda dapat mencoba kembali kapan saja.'
   }
+  if (typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string') {
+    return error.message
+  }
   return error instanceof Error ? error.message : 'Terjadi kendala saat menghubungkan dompet.'
 }
 
@@ -107,14 +110,27 @@ export function useWallet(): UseWalletReturn {
     }
     setError(null)
     try {
-      await provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: ARBITRUM_SEPOLIA.chainIdHex }] })
+      try {
+        await provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: ARBITRUM_SEPOLIA.chainIdHex }] })
+      } catch (switchError) {
+        const code = typeof switchError === 'object' && switchError !== null && 'code' in switchError ? switchError.code : undefined
+        if (code !== 4902) throw switchError
+        await provider.request({
+          method: 'wallet_addEthereumChain',
+          params: [{
+            chainId: ARBITRUM_SEPOLIA.chainIdHex,
+            chainName: ARBITRUM_SEPOLIA.chainName,
+            nativeCurrency: ARBITRUM_SEPOLIA.nativeCurrency,
+            rpcUrls: ARBITRUM_SEPOLIA.rpcUrls,
+            blockExplorerUrls: ARBITRUM_SEPOLIA.blockExplorerUrls,
+          }],
+        })
+      }
+      setChainId(TARGET_CHAIN_ID)
+      broadcastWalletState({ chainId: TARGET_CHAIN_ID })
     } catch (switchError) {
-      const code = typeof switchError === 'object' && switchError !== null && 'code' in switchError ? switchError.code : undefined
-      if (code !== 4902) throw switchError
-      await provider.request({ method: 'wallet_addEthereumChain', params: [ARBITRUM_SEPOLIA] })
+      setError(friendlyError(switchError))
     }
-    setChainId(TARGET_CHAIN_ID)
-    broadcastWalletState({ chainId: TARGET_CHAIN_ID })
   }, [])
 
   const connectWallet = useCallback(async () => {

@@ -15,14 +15,14 @@ Aplikasi web untuk membuat dan memverifikasi bukti digital karya menggunakan fin
 - Next.js 16 App Router, React 19, TypeScript
 - Ethers.js untuk wallet dan interaksi kontrak
 - Solidity dan `solc` untuk smart contract
-- SWR untuk data sisi klien
+- Pembacaan event blockchain secara bertahap untuk galeri publik
 - Pinata untuk penyimpanan preview IPFS opsional
 
 ## Menjalankan secara lokal
 
 ### Prasyarat
 
-- Node.js 20.9 atau lebih baru
+- Node.js 22.x (juga dipakai saat build di Vercel)
 - pnpm 12.3.4 (versi yang dicantumkan di `package.json`)
 - MetaMask jika ingin mencoba alur tanda tangan atau transaksi
 
@@ -40,18 +40,23 @@ pnpm dev
 
 Buka [http://localhost:3000](http://localhost:3000). Di Windows, salin template dengan `Copy-Item .env.example .env.local` di PowerShell sebelum menjalankan `pnpm dev`.
 
-`.env.example` berisi konfigurasi demo yang aman. Untuk menjalankan demo dasar, nilai default dapat dipertahankan. Jangan masukkan nilai rahasia ke source code atau commit file `.env.local`.
+`.env.example` menyiapkan mode kontrak nyata dan sudah berisi alamat serta blok deploy kontrak bersama di Arbitrum Sepolia. Untuk demo tanpa transaksi, atur `NEXT_PUBLIC_USE_MOCK_CONTRACT=true` di `.env.local`. Jangan masukkan nilai rahasia ke source code atau commit file `.env.local`.
+
+Kontrak bersama: [`0x2F5fC1DBCf5709c48484c46180F7bDe5d9F63505`](https://sepolia.arbiscan.io/address/0x2F5fC1DBCf5709c48484c46180F7bDe5d9F63505), blok deploy `342219152`, [transaksi deploy](https://sepolia.arbiscan.io/tx/0x060df98d2cd8820fd034204fba318a9ac3a73cdd2251795a4843374341f085fd).
+
+Langkah deploy lengkap dan pengujian awal ada di [Panduan Arbitrum Sepolia](docs/07_arbitrum_sepolia_setup.md).
 
 ## Konfigurasi lingkungan
 
 | Variabel | Kegunaan |
 | --- | --- |
-| `NEXT_PUBLIC_USE_MOCK_CONTRACT` | Default `true`: memakai registry demo di memori browser, tanpa transaksi blockchain. Untuk mencatat ke kontrak, ubah ke `false` dan atur alamat kontrak. |
+| `NEXT_PUBLIC_USE_MOCK_CONTRACT` | Default tanpa `.env.local` adalah `true` saat development dan `false` saat production. Template mengaturnya ke `false`. |
+| `NEXT_PUBLIC_ENABLE_CONTRACT_DEPLOY` | Aktifkan `true` hanya untuk deploy awal dari localhost; biarkan `false` di Vercel agar pengunjung tidak membuat kontrak baru. |
 | `NEXT_PUBLIC_CONTRACT_ADDRESS` | Alamat publik kontrak `ProofOfExistence` yang sudah di-deploy. Alamat hasil deploy dari halaman aplikasi hanya tersedia di sesi browser saat itu; atur variabel ini agar kontrak yang sama digunakan setelah refresh atau oleh pengguna lain. |
-| `NEXT_PUBLIC_TARGET_CHAIN_ID` | Chain ID jaringan wallet; default `421614` (Arbitrum Sepolia). |
+| Chain ID | Dikunci pada `421614` (Arbitrum Sepolia) di `src/models/networkConfig.ts`. |
 | `NEXT_PUBLIC_ARBITRUM_SEPOLIA_RPC` | RPC publik opsional; jika kosong, aplikasi memakai RPC Arbitrum Sepolia bawaan. |
 | `NEXT_PUBLIC_EXPLORER_URL` | URL block explorer; default Arbiscan Sepolia. |
-| `NEXT_PUBLIC_CONTRACT_START_BLOCK` | Blok awal opsional untuk membatasi pemindaian event Galeri. |
+| `NEXT_PUBLIC_CONTRACT_START_BLOCK` | Blok deploy kontrak; wajib untuk membaca seluruh histori Galeri. |
 | `NEXT_PUBLIC_PINATA_GATEWAY` | Gateway IPFS untuk menampilkan preview; default `https://gateway.pinata.cloud/ipfs`. |
 | `PINATA_JWT` | Secret server-side Pinata. Diperlukan hanya jika pengguna memilih untuk mengunggah preview ke Galeri Publik. Jangan beri awalan `NEXT_PUBLIC_` atau commit nilainya. |
 
@@ -69,6 +74,8 @@ pnpm exec tsc --noEmit   # Periksa TypeScript
 pnpm build               # Buat build produksi
 pnpm start               # Jalankan build produksi
 pnpm contract:compile    # Kompilasi kontrak dan perbarui artifact ABI/bytecode
+pnpm contract:test       # Uji kontrak di blockchain lokal Ganache
+pnpm contract:check      # Cek RPC dan kontrak setelah alamat/blok dikonfigurasi
 ```
 
 ## Struktur utama

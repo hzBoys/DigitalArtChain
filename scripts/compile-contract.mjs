@@ -9,8 +9,9 @@ const input = {
   language: 'Solidity',
   sources: { 'ProofOfExistence.sol': { content: source } },
   settings: {
+    evmVersion: 'shanghai',
     optimizer: { enabled: true, runs: 200 },
-    outputSelection: { '*': { '*': ['abi', 'evm.bytecode.object'] } },
+    outputSelection: { '*': { '*': ['abi', 'evm.bytecode.object', 'evm.deployedBytecode.object'] } },
   },
 }
 const output = JSON.parse(solc.compile(JSON.stringify(input)))
@@ -25,6 +26,7 @@ const artifact = {
   compilerVersion: solc.version(),
   abi: compiled.abi,
   bytecode: `0x${compiled.evm.bytecode.object}`,
+  deployedBytecode: `0x${compiled.evm.deployedBytecode.object}`,
 }
 await writeFile(path.join(root, 'src/models/ProofOfExistenceArtifact.json'), `${JSON.stringify(artifact, null, 2)}\n`)
 process.stdout.write(`Compiled ProofOfExistence (${solc.version()}) to src/models/ProofOfExistenceArtifact.json\n`)

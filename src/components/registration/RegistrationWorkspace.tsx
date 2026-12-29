@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { useSWRConfig } from 'swr'
 import Link from 'next/link'
 import { ArrowRight, Check, CircleAlert, ExternalLink, LoaderCircle, LockKeyhole, RotateCcw, ShieldCheck, WalletCards } from 'lucide-react'
 import { useWallet } from '@/src/controllers/useWallet'
@@ -25,7 +24,6 @@ const stateLabels: Partial<Record<RegistrationUiState, string>> = {
 
 export function RegistrationWorkspace() {
   const wallet = useWallet()
-  const { mutate } = useSWRConfig()
   const { hash, error: hashError, isHashing, hashFile, resetHash } = useFileHasher()
   const [file, setFile] = useState<File | null>(null)
   const [status, setStatus] = useState<RegistrationUiState>('IDLE')
@@ -39,8 +37,10 @@ export function RegistrationWorkspace() {
   const [category, setCategory] = useState<WorkCategory>('Ilustrasi')
   const [isDeploying, setIsDeploying] = useState(false)
   const [deploymentAddress, setDeploymentAddress] = useState<string | null>(null)
+  const [deploymentBlock, setDeploymentBlock] = useState<number | null>(null)
   const [deploymentError, setDeploymentError] = useState<string | null>(null)
   const mockMode = isMockContract()
+  const allowDeploy = process.env.NEXT_PUBLIC_ENABLE_CONTRACT_DEPLOY === 'true'
 
   async function selectFile(nextFile: File) {
     setFile(nextFile)
@@ -96,12 +96,6 @@ export function RegistrationWorkspace() {
     try {
       const record = await registerProof({ file, fileHash: hash, title, category, publishToGallery }, setStatus)
       setReceipt(record)
-      if (record.ipfsCid) {
-        void mutate<ProofRecord[]>('karyachain:public-gallery', (records = []) => [
-          record,
-          ...records.filter((existing) => existing.fileHash !== record.fileHash),
-        ], { revalidate: true })
-      }
       setStatus('SUCCESS')
     } catch (registrationError) {
       if (registrationError instanceof ProofServiceError && registrationError.code === 'DUPLICATE') {
@@ -120,6 +114,7 @@ export function RegistrationWorkspace() {
     try {
       const deployment = await deployProofContract()
       setDeploymentAddress(deployment.address)
+      setDeploymentBlock(deployment.blockNumber)
       if (hash) {
         setStatus('PRE_CHECKING')
         const existing = await verifyWork(hash)
@@ -175,7 +170,7 @@ export function RegistrationWorkspace() {
           <section className="workflow-panel" aria-labelledby="privacy-panel-title">
             <div className="workflow-panel-heading"><span className="workflow-section-number">02</span><div><h2 id="privacy-panel-title">Pilih tingkat publikasi</h2><p>Metadata opsional. Fingerprint tetap dicatat walau preview tidak dibagikan.</p></div></div>
             <label className="workflow-toggle-row">
-              <input type="checkbox" checked={publishToGallery} onChange={(event) => setPublishToGallery(event.target.checked)} />
+              <input type="checkbox" checked={publishToGallery} disabled={mockMode} onChange={(event) => setPublishToGallery(event.target.checked)} />
               <span className="workflow-toggle-track" aria-hidden="true" />
               <span className="workflow-toggle-copy"><strong>Tampilkan preview di Galeri Publik</strong><span>Setelah pencatatan berhasil, preview ber-watermark akan muncul di Galeri. File master tidak pernah diunggah.</span></span>
             </label>
@@ -191,16 +186,18 @@ export function RegistrationWorkspace() {
           <section className="workflow-panel" aria-labelledby="wallet-panel-title">
             <div className="workflow-panel-heading"><span className="workflow-section-number">03</span><div><h2 id="wallet-panel-title">Tanda tangani dan catat</h2><p>Dompet membuktikan siapa yang meminta timestamp ini.</p></div></div>
             <div className="workflow-notice notice-neutral"><ShieldCheck aria-hidden="true" /><span>Tanda tangan wallet mengaitkan alamat Anda dengan fingerprint. Pencatatan permanen tersedia setelah kontrak registri diaktifkan.</span></div>
-            {!mockMode && !contractAddress && (
+            {!mockMode && !contractAddress && allowDeploy && (
               <div className="deploy-card">
                 <div><strong>Kontrak registri belum aktif</strong><p>Deploy kontrak registri menggunakan wallet Anda. Saldo jaringan diperlukan untuk biaya transaksi.</p></div>
                 <button className="workflow-button workflow-button-outline" type="button" onClick={() => void handleDeploy()} disabled={isDeploying || !wallet.isConnected || !wallet.isCorrectNetwork}>
                   {isDeploying ? <LoaderCircle className="workflow-spinner" aria-hidden="true" /> : <WalletCards aria-hidden="true" />}{isDeploying ? 'Menunggu MetaMask…' : 'Deploy kontrak'}
                 </button>
-                {deploymentAddress && <p className="deploy-success" role="status">Kontrak aktif: <code>{deploymentAddress}</code>. Simpan alamat ini di <code>NEXT_PUBLIC_CONTRACT_ADDRESS</code> agar tersedia setelah refresh.</p>}
+                {deploymentAddress && <p className="deploy-success" role="status">Kontrak aktif: <code>{deploymentAddress}</code>. Blok deploy: <code>{deploymentBlock}</code>. Simpan keduanya di <code>NEXT_PUBLIC_CONTRACT_ADDRESS</code> dan <code>NEXT_PUBLIC_CONTRACT_START_BLOCK</code>, lalu restart server.</p>}
                 {deploymentError && <p className="workflow-inline-error" role="alert">{deploymentError}</p>}
               </div>
             )}
+            {!mockMode && !contractAddress && !allowDeploy && <div className="workflow-notice notice-error" role="status">Kontrak Arbitrum Sepolia belum dikonfigurasi. Pengelola website perlu mengatur alamat dan blok deploy.</div>}
+            {mockMode && <div className="workflow-notice notice-neutral" role="status">Mode demo aktif. Galeri IPFS tersedia setelah kontrak Arbitrum Sepolia diaktifkan.</div>}
             {!wallet.hasMetaMask && <div className="workflow-notice notice-neutral"><WalletCards aria-hidden="true" /><span>MetaMask diperlukan untuk membuktikan kepemilikan dompet dan memberikan tanda tangan. <a href={METAMASK_DOWNLOAD_URL} target="_blank" rel="noreferrer">Pasang MetaMask <ExternalLink aria-hidden="true" /></a></span></div>}
             {wallet.isConnected && !wallet.isCorrectNetwork && <div className="workflow-notice notice-error"><CircleAlert aria-hidden="true" /><span>Wallet terhubung pada jaringan yang berbeda. <button type="button" className="inline-action" onClick={() => void wallet.switchToArbitrumSepolia()}>Ganti jaringan yang didukung</button></span></div>}
             {wallet.error && <div className="workflow-notice notice-error" role="alert">{wallet.error}<button className="inline-action" type="button" onClick={wallet.clearError}>Tutup</button></div>}

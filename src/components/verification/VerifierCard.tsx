@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowUpRight, FileSearch, Fingerprint, LoaderCircle, ShieldCheck, Upload } from 'lucide-react'
 import { verifyWork } from '@/src/services/contractService'
 import type { ProofRecord } from '@/src/models/ProofRecord'
@@ -53,6 +53,10 @@ export function VerifierCard({ initialHash = '' }: { initialHash?: string }) {
       setBusy(false)
     }
   }
+
+  useEffect(() => {
+    if (initialHash) void verify(initialHash)
+  }, [initialHash])
 
   return (
     <section className="verify-layout" aria-labelledby="verify-title">

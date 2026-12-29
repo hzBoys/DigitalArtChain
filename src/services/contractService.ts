@@ -5,6 +5,7 @@ import { addMockProof, getMockGallery, getMockProof } from '@/src/models/mockReg
 import { getSessionDeployment, setSessionDeployment } from '@/src/models/sessionDeployment'
 import type { ProofRecord, RegistrationInput, RegistrationUiState } from '@/src/models/ProofRecord'
 import { createWatermarkedPreview } from '@/src/utils/createWatermarkedPreview'
+import { chooseArbitrumMaxFeePerGas } from '@/src/services/arbitrumFee'
 
 export class ProofServiceError extends Error {
   constructor(message: string, readonly code?: string, readonly existingRecord?: ProofRecord | null) {
@@ -21,7 +22,18 @@ function walletErrorCode(error: unknown): unknown {
   return undefined
 }
 
+function walletErrorContains(error: unknown, phrase: string): boolean {
+  if (typeof error !== 'object' || error === null) return false
+  if ('message' in error && typeof error.message === 'string' && error.message.toLowerCase().includes(phrase)) return true
+  if ('error' in error && walletErrorContains(error.error, phrase)) return true
+  if ('info' in error && walletErrorContains(error.info, phrase)) return true
+  return false
+}
+
 function walletTransactionError(error: unknown): Error {
+  if (walletErrorContains(error, 'max fee per gas less than block base fee')) {
+    return new ProofServiceError('Harga gas Arbitrum Sepolia naik sebelum transaksi dikirim. Transaksi belum tercatat; coba lagi untuk mengambil harga terbaru. Pastikan MetaMask tidak memakai batas gas kustom yang terlalu rendah.', 'GAS_FEE_CHANGED')
+  }
   if (walletErrorCode(error) === 4100) {
     return new ProofServiceError('MetaMask belum memberi izin transaksi untuk akun ini pada Arbitrum Sepolia. Putuskan koneksi situs di menu Connected sites MetaMask, muat ulang halaman, lalu Connect Wallet lagi.', 'WALLET_UNAUTHORIZED')
   }
@@ -170,6 +182,12 @@ export async function registerProof(
     throw new ProofServiceError('Kontrak belum di-deploy. Gunakan tombol deploy di halaman ini, lalu ulangi pendaftaran.', 'NO_CONTRACT')
   }
   const contract = new Contract(address, PROOF_OF_EXISTENCE_ABI, signer)
+  const readProvider = getPublicProvider()
+  const [latestBlock, feeData] = await Promise.all([
+    readProvider.getBlock('latest'),
+    readProvider.getFeeData(),
+  ])
+  const maxFeePerGas = chooseArbitrumMaxFeePerGas(latestBlock?.baseFeePerGas ?? null, feeData)
   onState('AWAITING_TX_APPROVAL')
   let transaction: ContractTransactionResponse
   try {
@@ -179,6 +197,7 @@ export async function registerProof(
       recordBase.title,
       recordBase.category,
       ipfsCid,
+      { maxFeePerGas, maxPriorityFeePerGas: BigInt(0) },
     )
   } catch (error) {
     throw walletTransactionError(error)

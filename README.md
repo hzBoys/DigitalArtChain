@@ -75,6 +75,7 @@ pnpm build               # Buat build produksi
 pnpm start               # Jalankan build produksi
 pnpm contract:compile    # Kompilasi kontrak dan perbarui artifact ABI/bytecode
 pnpm contract:test       # Uji kontrak di blockchain lokal Ganache
+pnpm test:fees           # Uji batas harga gas saat base fee Arbitrum berubah
 pnpm contract:check      # Cek RPC dan kontrak setelah alamat/blok dikonfigurasi
 ```
 

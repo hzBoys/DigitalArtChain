@@ -12,6 +12,7 @@
     "start": "next start",
     "contract:compile": "node scripts/compile-contract.mjs",
     "contract:test": "node --test tests/ProofOfExistence.test.mjs",
+    "test:fees": "node --experimental-strip-types --test tests/arbitrumFee.test.mjs",
     "contract:check": "node scripts/check-sepolia.mjs"
   },
   "dependencies": {

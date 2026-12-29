@@ -82,6 +82,7 @@ Vercel meng-host website dan API upload. Blok Arbitrum Sepolia dibuat oleh jarin
 | --- | --- |
 | Tombol deploy tidak aktif | Hubungkan MetaMask dan pindah ke Arbitrum Sepolia. |
 | Saldo tidak cukup | Pastikan test ETH berada di **Arbitrum Sepolia**, bukan hanya Ethereum Sepolia. |
+| `max fee per gas less than block base fee` | Harga dasar gas naik di antara tampilan MetaMask dan pengiriman transaksi. Versi aplikasi terbaru mengambil harga terbaru dan memberi ruang perubahan. Jika masih terjadi, periksa apakah MetaMask memakai batas gas kustom yang terlalu rendah, lalu ulangi pendaftaran dengan file yang sama setelah memeriksa `/verify`. Batas `maxFeePerGas` bukan biaya yang pasti dibayar. |
 | MetaMask menolak transaksi dengan kode `4100` setelah jaringan baru ditambahkan | Di MetaMask, putuskan koneksi situs `127.0.0.1:3000` pada **Connected sites**, muat ulang halaman, lalu hubungkan akun kembali saat Arbitrum Sepolia sudah aktif. |
 | Kontrak tidak ditemukan setelah refresh | Isi alamat dan blok deploy di `.env.local`, lalu restart server. |
 | Hash tidak terlihat di galeri | Registrasi harus memakai toggle galeri dan `PINATA_JWT` harus tersedia. Registrasi privat tetap dapat dicek di `/verify`. |

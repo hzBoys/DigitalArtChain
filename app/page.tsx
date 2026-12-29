@@ -17,7 +17,7 @@ export default function HomePage() {
         <div className="hero-grid" aria-hidden="true" />
         <div className="hero-content">
           <div className="eyebrow"><span className="eyebrow-line" /> BUKTI DIGITAL, TANPA PERANTARA</div>
-          <h1>Waktu membuktikan<br />siapa <span>yang lebih dulu.</span></h1>
+          <h1>Karya digital Anda,<br /><span>terbukti milik Anda.</span></h1>
           <p className="hero-copy">Buat bukti digital untuk karya Anda dengan fingerprint SHA-256. File master tetap privat di perangkat, sementara identitas karyanya dapat diverifikasi.</p>
           <div className="hero-actions">
             <Link className="button-primary" href="/register">Mulai mencatat <ArrowRight size={17} aria-hidden="true" /></Link>

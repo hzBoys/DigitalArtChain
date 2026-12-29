@@ -75,16 +75,12 @@ export default async function ArtPage({ params }: { params: Promise<{ hash: stri
 
             <section className="art-detail-identifiers" aria-label="Identitas digital karya">
               <div className="art-detail-identifier"><div><span>SIDIK JARI SHA-256</span><CopyValueButton value={record.fileHash} label="sidik jari SHA-256" /></div><code>{record.fileHash}</code></div>
-              <div className="art-detail-identifier"><div><span>TANDA TANGAN WALLET</span><CopyValueButton value={record.signature} label="tanda tangan wallet" /></div><code>{record.signature}</code></div>
-              {record.txHash && <div className="art-detail-identifier"><div><span>HASH TRANSAKSI</span><CopyValueButton value={record.txHash} label="hash transaksi" /></div><code>{record.txHash}</code></div>}
-              <div className="art-detail-identifier"><div><span>IPFS CID</span><CopyValueButton value={record.ipfsCid} label="IPFS CID" /></div><code>{record.ipfsCid}</code></div>
             </section>
 
             <div className="art-detail-actions">
               <Link className="workflow-button workflow-button-primary" href={`/verify?hash=${encodeURIComponent(record.fileHash)}`}><ShieldCheck aria-hidden="true" /> Verifikasi bukti</Link>
               <Link className="workflow-button workflow-button-outline" href="/gallery">Lihat galeri</Link>
             </div>
-            <p className="art-detail-footnote">Halaman ini menampilkan preview yang dipilih kreator untuk publik. Bukti blockchain mencatat fingerprint file, alamat pencatat, dan waktu transaksi.</p>
           </article>
         </div>
       </main>
